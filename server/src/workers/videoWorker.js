@@ -1,4 +1,4 @@
-import { Worker } from "bullmq";
+import { Worker, Queue } from "bullmq";
 import { v2 as cloudinary } from "cloudinary";
 import prisma from "../config/db.js";
 import redis from "../config/redis.js";
@@ -20,6 +20,10 @@ const connection = {
   port: parseInt(process.env.REDIS_PORT || "6379", 10),
 };
 
+// Used only by the sweeper, to ask "is a job still waiting/running for this
+// video?" before declaring the video stuck.
+const videoQueue = new Queue("videoQueue", { connection });
+
 // Worker is a separate process, so it has no Socket.io server.
 // Emitter publishes events through Redis; the servers' redis-adapter
 // picks them up and delivers to the right user (on any server).
@@ -37,10 +41,14 @@ const io = new Emitter(emitterClient);
 const HLS_ROOT = path.join(process.cwd(), "public", "hls");
 const TMP_ROOT = path.join(process.cwd(), "tmp", "transcode");
 
-// Sweeper: PROCESSING videos older than this are marked FAILED.
-// Long videos can take a while, raise this if needed.
+// Sweeper: a video is "stuck" only if it is PROCESSING, older than this, AND
+// has no waiting job and no recently-started active job in the queue.
 const STUCK_AFTER_MS = 60 * 60 * 1000; // 1 hour
 const SWEEP_EVERY_MS = 10 * 60 * 1000; // every 10 min
+
+// Our own error code (NOT a Prisma code) for "this video is deleted / FAILED /
+// DELETING, stop working on it".
+const VIDEO_NOT_PROCESSING = "VIDEO_NOT_PROCESSING";
 
 // Ladder is LOWEST FIRST on purpose:
 //  1. the smallest rendition finishes in seconds -> video is playable almost
@@ -127,7 +135,16 @@ function safeRmDir(dirPath) {
   });
 }
 
-async function markPlayable({ videoId, videoTitle, userId, senderInfo }) {
+// ---------------------------------------------------------------------------
+// Publish + notify are TWO separate steps on purpose (this was the old
+// markPlayable). If notifying fails, it must be retryable and must not be
+// mistaken for "a rendition failed".
+// ---------------------------------------------------------------------------
+
+// PROCESSING -> READY. Returns "published" (we flipped it just now) or
+// "already_ready" (a job retry; subscribers were already notified earlier).
+// Throws VIDEO_NOT_PROCESSING if the video is deleted / DELETING / FAILED.
+async function publishVideo(videoId) {
   // Only PROCESSING -> READY. A video that is DELETING / FAILED / gone must
   // never come back to life.
   const { count } = await prisma.video.updateMany({
@@ -145,12 +162,10 @@ async function markPlayable({ videoId, videoTitle, userId, senderInfo }) {
       select: { status: true },
     });
 
-    // Job retry: already published earlier, don't notify subscribers twice.
-    if (current?.status === "READY") return;
+    if (current?.status === "READY") return "already_ready";
 
-    // Deleted (row gone) or DELETING: triggers the "deleted mid-transcode" abort.
     const err = new Error("Video is no longer processing");
-    err.code = "P2025";
+    err.code = VIDEO_NOT_PROCESSING;
     throw err;
   }
 
@@ -160,6 +175,13 @@ async function markPlayable({ videoId, videoTitle, userId, senderInfo }) {
     console.error("[Worker] Redis invalidate failed:", err.message);
   }
 
+  return "published";
+}
+
+// Throws if the DB insert fails, so the caller can retry later.
+// createMany is a single statement, so a failure means nothing was inserted
+// and a retry can't create duplicates. The socket emit is best-effort.
+async function notifySubscribers({ videoTitle, userId, senderInfo }) {
   const subscriptions = await prisma.subscription.findMany({
     where: { channelId: userId },
     select: { subscriberId: true },
@@ -221,6 +243,17 @@ async function handleTranscode(job) {
 
     const successful = [];
     let published = false;
+    let notifyPending = false; // true = video is READY but subscribers not yet notified
+
+    const tryNotify = async () => {
+      try {
+        await notifySubscribers({ videoTitle, userId, senderInfo });
+        notifyPending = false;
+      } catch (err) {
+        // Stays pending; we retry after the next rendition and once at the end.
+        console.error(`[Worker] Notify failed for ${videoId}, will retry:`, err.message);
+      }
+    };
 
     for (const target of targets) {
       try {
@@ -232,26 +265,36 @@ async function handleTranscode(job) {
 
         // First rendition ready => video is watchable NOW.
         if (!published) {
-          await markPlayable({ videoId, videoTitle, userId, senderInfo });
+          const result = await publishVideo(videoId);
           published = true;
+          notifyPending = result === "published";
         }
 
         await job.updateProgress(Math.round((successful.length / targets.length) * 100));
         console.log(`[Worker] ${target.label} ready for video ${videoId}`);
       } catch (err) {
-        // Video deleted (or marked DELETING) while we were transcoding:
+        // Video deleted (or marked DELETING / FAILED) while we were transcoding:
         // stop, don't leave junk. The delete job cleans up the rest.
-        if (err.code === "P2025") {
-          console.warn(`[Worker] Video ${videoId} was deleted mid-transcode. Aborting.`);
+        if (err.code === VIDEO_NOT_PROCESSING) {
+          console.warn(`[Worker] Video ${videoId} is no longer processing. Aborting.`);
           safeRmDir(videoDir);
-          return { status: "aborted_video_deleted" };
+          return { status: "aborted_video_not_processing" };
         }
         console.error(`[Worker Error] ${target.label} failed for ${videoId}:`, err.message);
       }
+
+      // Outside the try/catch above: a notify problem is NOT a rendition failure.
+      if (notifyPending) await tryNotify();
     }
 
     if (successful.length === 0) {
       throw new Error("All resolution transcodes failed.");
+    }
+
+    // Last chance to deliver notifications that kept failing.
+    if (notifyPending) await tryNotify();
+    if (notifyPending) {
+      console.error(`[Worker] Giving up: subscribers of video ${videoId} were NOT notified.`);
     }
 
     return { status: "success", renditions: successful.map((r) => r.label) };
@@ -341,15 +384,55 @@ videoWorker.on("failed", async (job, err) => {
 
 // ---------------------------------------------------------------------------
 // Sweeper: catches videos stuck in PROCESSING (e.g. worker crashed, job lost).
+//
+// uploadedAt alone is NOT proof of "stuck": with concurrency 1, a video can
+// sit in the queue for a long time without having started. So a video is
+// swept only if it has no job that is still alive in the queue:
+//   - waiting / delayed / prioritized job  -> alive (just hasn't started yet)
+//   - active job started < STUCK_AFTER_MS ago -> alive
+//   - active job running longer than that  -> stuck
+//   - no job at all                        -> lost, stuck
 // ---------------------------------------------------------------------------
+async function sweepStuckVideos() {
+  const cutoff = new Date(Date.now() - STUCK_AFTER_MS);
+
+  const candidates = await prisma.video.findMany({
+    where: { status: "PROCESSING", uploadedAt: { lt: cutoff } },
+    select: { id: true },
+  });
+  if (candidates.length === 0) return;
+
+  const alive = new Set();
+
+  const queuedJobs = await videoQueue.getJobs(
+    ["waiting", "delayed", "prioritized"],
+    0,
+    -1
+  );
+  for (const j of queuedJobs) {
+    if (j.name !== "deleteVideoAssets" && j.data?.videoId) alive.add(j.data.videoId);
+  }
+
+  const activeJobs = await videoQueue.getJobs(["active"], 0, -1);
+  for (const j of activeJobs) {
+    if (j.name === "deleteVideoAssets" || !j.data?.videoId) continue;
+    const runningFor = Date.now() - (j.processedOn || Date.now());
+    if (runningFor < STUCK_AFTER_MS) alive.add(j.data.videoId);
+  }
+
+  const stuckIds = candidates.map((v) => v.id).filter((id) => !alive.has(id));
+  if (stuckIds.length === 0) return;
+
+  const { count } = await prisma.video.updateMany({
+    where: { id: { in: stuckIds }, status: "PROCESSING" },
+    data: { status: "FAILED" },
+  });
+  if (count) console.log(`[Sweeper] ${count} stuck video(s) marked FAILED`);
+}
+
 const sweeper = setInterval(async () => {
   try {
-    const cutoff = new Date(Date.now() - STUCK_AFTER_MS);
-    const { count } = await prisma.video.updateMany({
-      where: { status: "PROCESSING", uploadedAt: { lt: cutoff } },
-      data: { status: "FAILED" },
-    });
-    if (count) console.log(`[Sweeper] ${count} stuck video(s) marked FAILED`);
+    await sweepStuckVideos();
   } catch (e) {
     console.error("[Sweeper] failed:", e.message);
   }
