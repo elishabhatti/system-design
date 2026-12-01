@@ -15,12 +15,37 @@ import videoRoutes from "./routes/video.routes.js";
 import authRoutes from "./routes/user.routes.js";
 import commentRoutes from "./routes/comments.routes.js";
 import notificationRoutes from "./routes/notification.routes.js";
+import { kafka, TOPICS } from "./config/kafka.js";
 
 // ---------- Config ----------
 const isProd = process.env.NODE_ENV === "production";
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
 BigInt.prototype.toJSON = function () {
   return Number(this);
+};
+
+const producer = kafka.producer();
+let connecting = null;
+
+export const connectProducer = () => {
+  if (!connecting) {
+    connecting = producer.connect().catch((err) => {
+      connecting = null; // fail hua to agli baar dobara try
+      throw err;
+    });
+  }
+  return connecting;
+};
+
+export const publishVideoViewed = async ({ userId, videoId }) => {
+  await connectProducer();
+  await producer.send({
+    topic: TOPICS.VIDEO_VIEWED,
+    acks: -1,
+    messages: [
+      { key: videoId, value: JSON.stringify({ userId, videoId, at: Date.now() }) },
+    ],
+  });
 };
 
 // TODO: apne auth ke hisaab se badlo

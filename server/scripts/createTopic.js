@@ -1,4 +1,5 @@
-import { kafka, TOPICS } from "../config/kafka.js";
+import { kafka, TOPICS } from "../src/config/kafka.js";
+
 
 const admin = kafka.admin();
 await admin.connect();
