@@ -101,16 +101,13 @@ export const incrementVideoView = async (req, res) => {
     const result = await videoService.incrementView({
       videoId: req.params.id,
       userId: req.userId,
-      io: req.app.get("io"),
     });
 
     if (result.status === "in_progress") {
-      return res
-        .status(200)
-        .json({ success: true, message: "Request already in progress." });
+      return res.status(200).json({ success: true, message: "Request already in progress." });
     }
 
-    return res.status(200).json({ success: true, views: result.views });
+    return res.status(202).json({ success: true, message: "View queued." });
   } catch (error) {
     console.error("Error incrementing view:", error);
     return res.status(500).json({ error: "Internal server error" });
