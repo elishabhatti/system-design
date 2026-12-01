@@ -1,4 +1,4 @@
-import { kafka, TOPICS } from "../config/kafka.js";
+import { kafka, TOPICS } from "../src/config/kafka.js";
 const producer = kafka.producer();
 export const connectProducer = () => producer.connect();
 
