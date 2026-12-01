@@ -4,6 +4,7 @@ import redis from "../config/redis.js";
 import { videoQueue } from "../queues/videoQueues.js";
 import { buildViewLockKey, CACHE_KEYS } from "../constants/cache.keys.js";
 import { parseTags } from "../utils/parseTags.js";
+import { publishVideoViewed } from "../../kafka/producer.js";
 
 // Feed cache: max staleness ab 60s (pehle 300s tha)
 const VIDEO_LIST_CACHE_TTL_SECONDS = 60;
@@ -258,7 +259,10 @@ export const deleteVideoById = async ({ videoId, userId }) => {
 
 // ---------- Views ----------
 // Level: STRONG (primary pe transaction). Feed me view count eventual hai.
-export const incrementView = async ({ videoId, userId, io }) => {
+
+// Ab API sirf event publish karti hai. DB insert + increment + socket emit
+// view-counter consumer karta hai.
+export const incrementView = async ({ videoId, userId }) => {
   const lockKey = buildViewLockKey(userId, videoId);
 
   let acquiredLock = true;
@@ -276,41 +280,13 @@ export const incrementView = async ({ videoId, userId, io }) => {
 
   if (!acquiredLock) return { status: "in_progress" };
 
-  const currentViews = async () => {
-    const v = await prisma.video.findUnique({
-      where: { id: videoId },
-      select: { views: true },
-    });
-    return v?.views ?? 0;
-  };
-
   try {
-    const [, updatedVideo] = await prisma.$transaction([
-      prisma.view.create({ data: { userId, videoId } }),
-      prisma.video.update({
-        where: { id: videoId },
-        data: { views: { increment: 1 } },
-        select: { views: true },
-      }),
-    ]);
-
-    if (io) {
-      io.to(`video_${videoId}`).emit("view_updated", {
-        views: updatedVideo.views,
-      });
-    }
-
-    return { status: "ok", views: updatedVideo.views };
+    await publishVideoViewed({ userId, videoId });
+    return { status: "queued" };
   } catch (error) {
-    if (error.code === "P2002") {
-      return { status: "already_viewed", views: await currentViews() };
-    }
-    if (error.code === "P2003" || error.code === "P2025") {
-      return { status: "not_found" };
-    }
-    throw error;
-  } finally {
+    // Publish fail hua to lock chhod do, warna user 10s tak retry nahi kar sakta
     redis.del(lockKey).catch(() => {});
+    throw error;
   }
 };
 
