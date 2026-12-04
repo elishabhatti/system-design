@@ -1,12 +1,30 @@
 import { kafka, TOPICS } from "../src/config/kafka.js";
 
 const producer = kafka.producer();
+let connecting = null;
 
-export const connectProducer = () => producer.connect();
+export const connectProducer = () => {
+  if (!connecting) {
+    connecting = producer.connect().catch((err) => {
+      connecting = null; // fail hua to agli baar dobara try
+      throw err;
+    });
+  }
+  return connecting;
+};
 
-export const publishVideoViewed = ({ userId, videoId }) =>
-  producer.send({
+// connection toot jaye to agli send par dobara connect ho
+producer.on(producer.events.DISCONNECT, () => {
+  connecting = null;
+});
+
+export const publishVideoViewed = async ({ userId, videoId }) => {
+  await connectProducer(); // lazy connect, pehle se connected ho to turant return
+  await producer.send({
     topic: TOPICS.VIDEO_VIEWED,
     acks: -1,
-    messages: [{ key: videoId, value: JSON.stringify({ userId, videoId, at: Date.now() }) }],
+    messages: [
+      { key: videoId, value: JSON.stringify({ userId, videoId, at: Date.now() }) },
+    ],
   });
+};
