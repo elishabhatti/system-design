@@ -1,6 +1,8 @@
 import { kafka, TOPICS } from "../config/kafka.js";
 import prisma from "../config/db.js";
+import redis from "../config/redis.js";
 
+const io = new Emitter(redis);
 const consumer = kafka.consumer({ groupId: "view-counter" });
 await consumer.connect();
 await consumer.subscribe({ topic: TOPICS.VIDEO_VIEWED });
