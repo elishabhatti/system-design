@@ -4,7 +4,8 @@
     "description": "",
     "main": "src/main.js",
     "scripts": {
-        "dev:cluster": "concurrently \"PORT=3000 node --watch --env-file=.env src/main.js\" \"PORT=3001 node --watch --env-file=.env src/main.js\" \"node --watch --env-file=.env src/workers/videoWorker.js\"",
+        "dev:cluster": "concurrently -n s3000,s3001,worker,views,trending \"PORT=3000 node --watch --env-file=.env src/main.js\" \"PORT=3001 node --watch --env-file=.env src/main.js\" \"node --watch --env-file=.env src/workers/videoWorker.js\" \"node --watch --env-file=.env src/workers/viewCounterConsumer.js\" \"node --watch --env-file=.env src/workers/trendingConsumer.js\"",
+        "kafka:start": "~/kafka_2.13-3.8.0/bin/kafka-server-start.sh -daemon ~/kafka_2.13-3.8.0/config/kraft/server.properties",
         "worker": "node --watch --env-file=.env src/workers/videoWorker.js",
         "test": "echo \"Error: no test specified\" && exit 1",
         "dev": "node --watch --env-file=.env src/main.js",
