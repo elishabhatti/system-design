@@ -281,7 +281,9 @@ export const incrementView = async ({ videoId, userId }) => {
   if (!acquiredLock) return { status: "in_progress" };
 
   try {
-    await publishVideoViewed({ userId, videoId });
+    publishVideoViewed({ userId, videoId }).catch((err) =>
+    console.error("Kafka view publish failed:", err.message)
+  );
     return { status: "queued" };
   } catch (error) {
     // Publish fail hua to lock chhod do, warna user 10s tak retry nahi kar sakta
