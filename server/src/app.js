@@ -15,7 +15,6 @@ import videoRoutes from "./routes/video.routes.js";
 import authRoutes from "./routes/user.routes.js";
 import commentRoutes from "./routes/comments.routes.js";
 import notificationRoutes from "./routes/notification.routes.js";
-import { kafka, TOPICS } from "./config/kafka.js";
 
 // ---------- Config ----------
 const isProd = process.env.NODE_ENV === "production";
@@ -24,35 +23,11 @@ BigInt.prototype.toJSON = function () {
   return Number(this);
 };
 
-const producer = kafka.producer();
-let connecting = null;
-
-export const connectProducer = () => {
-  if (!connecting) {
-    connecting = producer.connect().catch((err) => {
-      connecting = null; // fail hua to agli baar dobara try
-      throw err;
-    });
-  }
-  return connecting;
-};
-
-export const publishVideoViewed = async ({ userId, videoId }) => {
-  await connectProducer();
-  await producer.send({
-    topic: TOPICS.VIDEO_VIEWED,
-    acks: -1,
-    messages: [
-      { key: videoId, value: JSON.stringify({ userId, videoId, at: Date.now() }) },
-    ],
-  });
-};
-
 // TODO: apne auth ke hisaab se badlo
-const AUTH_COOKIE_NAME = "token"; // tumhari login cookie ka naam
-const getUserIdFromPayload = (payload) => payload.userId; // JWT payload ki field
+const AUTH_COOKIE_NAME = "token";
+const getUserIdFromPayload = (payload) => payload.userId;
 
-const SAFE_ID = /^[a-zA-Z0-9_-]{1,64}$/; // room ids ki validation
+const SAFE_ID = /^[a-zA-Z0-9_-]{1,64}$/;
 
 const app = express();
 app.set("trust proxy", 1);
@@ -66,7 +41,6 @@ const redisOptions = {
 const pubClient = new Redis(redisOptions);
 const subClient = pubClient.duplicate();
 
-// error handler ke bina ioredis "Unhandled error event" spam karta hai
 pubClient.on("error", (e) => console.error("Redis pub error:", e.message));
 subClient.on("error", (e) => console.error("Redis sub error:", e.message));
 
@@ -81,7 +55,6 @@ const io = new Server(server, {
 io.adapter(createAdapter(pubClient, subClient));
 app.set("io", io);
 
-// Handshake par auth: client ki bheji hui userId par bharosa nahi
 io.use((socket, next) => {
   try {
     const cookies = cookie.parse(socket.handshake.headers.cookie || "");
@@ -100,7 +73,6 @@ io.use((socket, next) => {
 });
 
 io.on("connection", (socket) => {
-  // Server khud user ko uske private room mein daalta hai
   socket.join(socket.data.userId);
 
   socket.on("join_video_room", (videoId) => {
@@ -117,8 +89,6 @@ io.on("connection", (socket) => {
 });
 
 // ---------- Express middleware ----------
-// crossOriginResourcePolicy: "cross-origin" zaroori hai, warna frontend
-// (localhost:5173) backend (localhost:5000) ke HLS segments load nahi kar paata.
 app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
 app.use(morgan(isProd ? "combined" : "dev"));
 app.use(cors({ origin: CLIENT_ORIGIN, credentials: true }));
@@ -127,17 +97,14 @@ app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ limit: "1mb", extended: true }));
 app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
 
-// HLS output (master.m3u8 + segments) jo worker banata hai.
-// Worker aur server dono backend root se start hone chahiye taake
-// process.cwd() same rahe. CORS upar wala global cors() already handle karta hai.
 app.use(
   "/hls",
   express.static(path.join(process.cwd(), "public", "hls"), {
     setHeaders: (res, filePath) => {
       if (filePath.endsWith(".m3u8")) {
-        res.setHeader("Cache-Control", "no-cache"); // master/playlists badalti hain
+        res.setHeader("Cache-Control", "no-cache");
       } else if (filePath.endsWith(".ts")) {
-        res.setHeader("Cache-Control", "public, max-age=31536000, immutable"); // segments kabhi nahi badalte
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
       }
     },
   })
@@ -151,7 +118,7 @@ app.use("/api/comments", commentRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/videos", videoRoutes);
 
-// ---------- 404 + error handler (routes ke BAAD) ----------
+// ---------- 404 + error handler ----------
 app.use((req, res) => res.status(404).json({ message: "Not found" }));
 
 // eslint-disable-next-line no-unused-vars
