@@ -28,6 +28,9 @@ const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const CLICK_DELAY_MS = 220; // wait to tell single click from double click
 const SEEK_CHAIN_MS = 500; // after a double-tap, extra taps keep seeking
 
+const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-white/60";
+const iconBtn = `flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-zinc-200 transition hover:bg-white/10 hover:text-white ${focusRing}`;
+
 function formatTime(sec) {
   if (!isFinite(sec)) return "0:00";
   const h = Math.floor(sec / 3600);
@@ -40,7 +43,7 @@ function formatTime(sec) {
 function MenuShell({ children, className = "w-52" }) {
   return (
     <div
-      className={`absolute bottom-11 right-0 ${className} z-20 rounded-xl border border-white/10 bg-zinc-950/95 py-1.5 text-sm shadow-2xl backdrop-blur-md`}
+      className={`absolute bottom-12 right-0 ${className} z-20 rounded-xl border border-white/10 bg-zinc-950/95 py-1.5 text-sm shadow-2xl backdrop-blur-md`}
     >
       {children}
     </div>
@@ -51,7 +54,7 @@ function MenuBack({ onClick, title }) {
   return (
     <button
       onClick={onClick}
-      className="mb-1 flex w-full cursor-pointer items-center gap-1.5 border-b border-white/10 px-3 py-2 text-left text-zinc-300 transition hover:text-white"
+      className={`mb-1 flex w-full cursor-pointer items-center gap-1.5 border-b border-white/[0.07] px-3 py-2 text-left text-zinc-300 transition hover:text-white ${focusRing}`}
     >
       <ChevronLeft className="h-4 w-4" />
       <span className="font-medium">{title}</span>
@@ -63,7 +66,7 @@ function MenuOption({ active, onClick, children, hint }) {
   return (
     <button
       onClick={onClick}
-      className={`flex w-full cursor-pointer items-center justify-between px-4 py-2 transition hover:bg-white/10 ${
+      className={`flex w-full cursor-pointer items-center justify-between px-4 py-2 transition hover:bg-white/10 ${focusRing} ${
         active ? "text-white" : "text-zinc-400"
       }`}
     >
@@ -549,7 +552,7 @@ export default function VideoPlayer({
       {seekFlash && (
         <div
           className={`pointer-events-none absolute top-1/2 flex -translate-y-1/2 animate-pulse flex-col items-center gap-1 text-white ${
-            seekFlash === "left" ? "left-10" : "right-10"
+            seekFlash === "left" ? "left-8" : "right-8"
           }`}
         >
           {seekFlash === "left" ? <RotateCcw className="h-8 w-8" /> : <RotateCw className="h-8 w-8" />}
@@ -568,7 +571,7 @@ export default function VideoPlayer({
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3">
           <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-white/25 border-t-white" />
           {slowNetwork && (
-            <span className="flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1 text-xs text-zinc-300">
+            <span className="flex items-center gap-1.5 rounded-lg bg-black/70 px-3 py-1.5 text-xs text-zinc-300">
               <WifiOff className="h-3 w-3" /> Slow connection, buffering
             </span>
           )}
@@ -577,11 +580,11 @@ export default function VideoPlayer({
 
       {fatalError && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/90 px-6 text-center">
-          <AlertTriangle className="h-8 w-8 text-red-400" />
-          <p className="text-sm font-medium text-zinc-200">This video couldn't be played.</p>
+          <AlertTriangle className="h-7 w-7 text-red-400" />
+          <p className="text-sm font-medium text-zinc-200">This video couldn’t be played.</p>
           <button
             onClick={handleRetry}
-            className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-semibold text-black transition hover:bg-zinc-200"
+            className={`flex cursor-pointer items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-black transition hover:bg-zinc-200 active:scale-95 ${focusRing}`}
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Try again
@@ -599,24 +602,27 @@ export default function VideoPlayer({
       )}
 
       {isLive && (
-        <span className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-1 rounded bg-red-600 px-2 py-1 text-[10px] font-bold tracking-wide text-white">
+        <span className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-1.5 rounded-md bg-red-600 px-2 py-1 text-[10px] font-bold tracking-wide text-white">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
           LIVE
         </span>
       )}
 
       {resumePrompt !== null && !fatalError && (
-        <div className="absolute bottom-20 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-white/15 bg-zinc-950/95 px-4 py-2.5 text-xs shadow-2xl backdrop-blur-md">
-          <span className="text-zinc-300">
-            Continue from <span className="font-semibold text-white">{formatTime(resumePrompt)}</span>?
+        <div className="absolute bottom-20 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-white/10 bg-zinc-950/95 px-4 py-2.5 text-xs shadow-2xl backdrop-blur-md">
+          <span className="text-zinc-400">
+            Continue from <span className="font-semibold tabular-nums text-white">{formatTime(resumePrompt)}</span>?
           </span>
           <button
             onClick={() => applyResume(resumePrompt)}
-            className="cursor-pointer rounded-lg bg-white px-3 py-1 font-semibold text-black transition hover:bg-zinc-200"
+            className={`cursor-pointer rounded-lg bg-white px-3 py-1 font-semibold text-black transition hover:bg-zinc-200 ${focusRing}`}
           >
             Continue
           </button>
-          <button onClick={dismissResume} className="cursor-pointer text-zinc-500 transition hover:text-zinc-300">
+          <button
+            onClick={dismissResume}
+            className={`cursor-pointer rounded-md px-1 text-zinc-500 transition hover:text-zinc-200 ${focusRing}`}
+          >
             Start over
           </button>
         </div>
@@ -624,24 +630,35 @@ export default function VideoPlayer({
 
       {showShortcuts && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/80 p-6 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-zinc-950 p-5 shadow-2xl">
-            <div className="mb-3 flex items-center gap-2 text-white">
-              <Keyboard className="h-4 w-4 text-zinc-400" />
+          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-zinc-950 p-5 shadow-2xl">
+            <div className="mb-4 flex items-center gap-2 text-white">
+              <Keyboard className="h-4 w-4 text-zinc-500" />
               <h4 className="text-sm font-semibold">Keyboard shortcuts</h4>
             </div>
-            <div className="grid grid-cols-2 gap-y-2 text-xs text-zinc-300">
-              <span>Space / K</span><span className="text-zinc-500">Play / pause</span>
-              <span>J / L or ← / →</span><span className="text-zinc-500">Seek 10 seconds</span>
-              <span>↑ / ↓</span><span className="text-zinc-500">Volume</span>
-              <span>M</span><span className="text-zinc-500">Mute</span>
-              <span>F</span><span className="text-zinc-500">Fullscreen</span>
-              <span>T</span><span className="text-zinc-500">Theater mode</span>
-              <span>0–9</span><span className="text-zinc-500">Jump to 0–90%</span>
-              <span>?</span><span className="text-zinc-500">Show this list</span>
-            </div>
+            <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5 text-xs">
+              {[
+                ["Space / K", "Play / pause"],
+                ["J / L or ← / →", "Seek 10 seconds"],
+                ["↑ / ↓", "Volume"],
+                ["M", "Mute"],
+                ["F", "Fullscreen"],
+                ["T", "Theater mode"],
+                ["0–9", "Jump to 0–90%"],
+                ["?", "Show this list"],
+              ].map(([k, d]) => (
+                <React.Fragment key={k}>
+                  <dt>
+                    <kbd className="rounded-md border border-white/10 bg-zinc-900 px-1.5 py-0.5 font-sans text-[11px] text-zinc-200">
+                      {k}
+                    </kbd>
+                  </dt>
+                  <dd className="text-zinc-500">{d}</dd>
+                </React.Fragment>
+              ))}
+            </dl>
             <button
               onClick={() => setShowShortcuts(false)}
-              className="mt-4 w-full cursor-pointer rounded-lg bg-white/10 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+              className={`mt-5 w-full cursor-pointer rounded-lg border border-white/10 py-2 text-xs font-semibold text-white transition hover:border-white/20 hover:bg-white/5 ${focusRing}`}
             >
               Close
             </button>
@@ -651,14 +668,19 @@ export default function VideoPlayer({
 
       {/* controls */}
       <div
-        className={`absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/50 to-transparent px-4 pb-3 pt-10 transition-opacity duration-300 ${
+        className={`absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/40 to-transparent px-4 pb-3 pt-12 transition-opacity duration-300 ${
           controlsVisible ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       >
         {/* progress */}
         <div
           ref={progressBarRef}
-          className="group/bar relative mb-3 h-4 w-full cursor-pointer touch-none py-1.5"
+          role="slider"
+          aria-label="Seek"
+          aria-valuemin={0}
+          aria-valuemax={Math.round(duration) || 0}
+          aria-valuenow={Math.round(currentTime)}
+          className="group/bar relative mb-2 h-4 w-full cursor-pointer touch-none py-1.5"
           onPointerMove={handleBarPointerMove}
           onPointerLeave={() => !dragging && setHoverTime(null)}
           onPointerDown={handleBarPointerDown}
@@ -667,15 +689,15 @@ export default function VideoPlayer({
         >
           <div className="relative h-1 w-full rounded-full bg-white/20 transition-all group-hover/bar:h-1.5">
             <div className="absolute inset-y-0 left-0 rounded-full bg-white/35" style={{ width: `${bufferedPct}%` }} />
-            <div className="absolute inset-y-0 left-0 rounded-full bg-white" style={{ width: `${progressPct}%` }} />
+            <div className="absolute inset-y-0 left-0 rounded-full bg-red-600" style={{ width: `${progressPct}%` }} />
             <div
-              className="absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full bg-white opacity-0 shadow transition-opacity group-hover/bar:opacity-100"
+              className="absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full bg-red-600 opacity-0 shadow transition-opacity group-hover/bar:opacity-100"
               style={{ left: `calc(${progressPct}% - 7px)` }}
             />
           </div>
           {hoverTime !== null && !isLive && (
             <div
-              className="pointer-events-none absolute -top-6 -translate-x-1/2 rounded bg-black/90 px-1.5 py-1 text-[11px] tabular-nums text-white"
+              className="pointer-events-none absolute -top-7 -translate-x-1/2 rounded-md border border-white/10 bg-zinc-950/95 px-1.5 py-1 text-[11px] tabular-nums text-white"
               style={{ left: tooltipX }}
             >
               {formatTime(hoverTime)}
@@ -684,20 +706,20 @@ export default function VideoPlayer({
         </div>
 
         <div className="flex items-center justify-between text-white">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1">
             <button
               onClick={togglePlay}
-              className="cursor-pointer transition hover:text-zinc-300"
+              className={iconBtn}
               aria-label={playing ? "Pause" : "Play"}
             >
               {playing ? <Pause className="h-5 w-5 fill-current" /> : <Play className="h-5 w-5 fill-current" />}
             </button>
 
-            <div className="group/vol flex items-center gap-1.5">
-              <button onClick={toggleMute} className="cursor-pointer" aria-label="Mute">
+            <div className="group/vol flex items-center">
+              <button onClick={toggleMute} className={iconBtn} aria-label={muted ? "Unmute" : "Mute"}>
                 {muted || volume === 0 ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
               </button>
-              <div className="w-0 overflow-hidden transition-all duration-200 group-hover/vol:w-16">
+              <div className="w-0 overflow-hidden transition-all duration-200 group-focus-within/vol:w-20 group-hover/vol:w-20">
                 <input
                   type="range"
                   min="0"
@@ -705,25 +727,26 @@ export default function VideoPlayer({
                   step="0.05"
                   value={muted ? 0 : volume}
                   onChange={handleVolumeChange}
+                  aria-label="Volume"
                   className="h-1 w-16 cursor-pointer accent-white"
                 />
               </div>
             </div>
 
             {isLive ? (
-              <span className="text-xs font-semibold text-red-400">LIVE</span>
+              <span className="ml-2 text-xs font-semibold text-red-400">LIVE</span>
             ) : (
-              <span className="text-xs tabular-nums text-zinc-300">
-                {formatTime(currentTime)} / {formatTime(duration)}
+              <span className="ml-2 text-xs tabular-nums text-zinc-400">
+                <span className="text-zinc-100">{formatTime(currentTime)}</span> / {formatTime(duration)}
               </span>
             )}
           </div>
 
-          <div className="relative flex items-center gap-3">
+          <div className="relative flex items-center gap-1">
             {hasQualityMenu && (
               <button
                 onClick={() => setActiveMenu(activeMenu === "quality" ? null : "quality")}
-                className="cursor-pointer rounded-md border border-white/20 px-2 py-0.5 text-xs font-medium tabular-nums transition hover:border-white hover:text-white"
+                className={`mr-1 cursor-pointer rounded-md border border-white/15 px-2 py-1 text-xs font-medium tabular-nums text-zinc-200 transition hover:border-white/40 hover:text-white ${focusRing}`}
                 title="Video quality"
               >
                 {currentQualityLabel}
@@ -732,8 +755,9 @@ export default function VideoPlayer({
 
             <button
               onClick={() => setShowShortcuts(true)}
-              className="hidden cursor-pointer text-zinc-300 transition hover:text-white sm:flex"
+              className={`${iconBtn} hidden sm:flex`}
               title="Keyboard shortcuts (?)"
+              aria-label="Keyboard shortcuts"
             >
               <Keyboard className="h-5 w-5" />
             </button>
@@ -741,10 +765,10 @@ export default function VideoPlayer({
             {typeof onToggleTheater === "function" && (
               <button
                 onClick={onToggleTheater}
-                className={`hidden cursor-pointer transition sm:flex ${
-                  theaterMode ? "text-white" : "text-zinc-300 hover:text-white"
-                }`}
+                aria-pressed={!!theaterMode}
+                className={`${iconBtn} hidden sm:flex ${theaterMode ? "!text-white" : ""}`}
                 title="Theater mode (T)"
+                aria-label="Theater mode"
               >
                 <RectangleHorizontal className="h-5 w-5" />
               </button>
@@ -753,8 +777,10 @@ export default function VideoPlayer({
             <div className="relative">
               <button
                 onClick={() => setActiveMenu(activeMenu === "main" ? null : "main")}
-                className="flex cursor-pointer items-center p-1 text-zinc-300 transition hover:text-white"
+                className={iconBtn}
                 title="Settings"
+                aria-label="Settings"
+                aria-expanded={activeMenu === "main"}
               >
                 <Settings className="h-5 w-5" />
               </button>
@@ -763,7 +789,7 @@ export default function VideoPlayer({
                 <MenuShell>
                   <button
                     onClick={() => setActiveMenu("speed")}
-                    className="flex w-full cursor-pointer items-center justify-between px-4 py-2 text-zinc-200 transition hover:bg-white/10"
+                    className={`flex w-full cursor-pointer items-center justify-between px-4 py-2 text-zinc-200 transition hover:bg-white/10 ${focusRing}`}
                   >
                     <span>Playback speed</span>
                     <span className="flex items-center gap-1 text-zinc-500">
@@ -773,7 +799,7 @@ export default function VideoPlayer({
                   {hasQualityMenu && (
                     <button
                       onClick={() => setActiveMenu("quality")}
-                      className="flex w-full cursor-pointer items-center justify-between px-4 py-2 text-zinc-200 transition hover:bg-white/10"
+                      className={`flex w-full cursor-pointer items-center justify-between px-4 py-2 text-zinc-200 transition hover:bg-white/10 ${focusRing}`}
                     >
                       <span>Quality</span>
                       <span className="flex items-center gap-1 text-zinc-500">
@@ -809,16 +835,18 @@ export default function VideoPlayer({
 
             <button
               onClick={togglePiP}
-              className="cursor-pointer text-zinc-300 transition hover:text-white"
+              className={iconBtn}
               title="Picture in picture"
+              aria-label="Picture in picture"
             >
               <PictureInPicture2 className="h-5 w-5" />
             </button>
 
             <button
               onClick={toggleFullscreen}
-              className="cursor-pointer text-zinc-300 transition hover:text-white"
+              className={iconBtn}
               title="Fullscreen (F)"
+              aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
             >
               {fullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
             </button>
