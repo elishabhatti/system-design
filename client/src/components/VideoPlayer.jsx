@@ -28,8 +28,8 @@ const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const CLICK_DELAY_MS = 220; // wait to tell single click from double click
 const SEEK_CHAIN_MS = 500; // after a double-tap, extra taps keep seeking
 
-const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-white/60";
-const iconBtn = `flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-zinc-200 transition hover:bg-white/10 hover:text-white ${focusRing}`;
+const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-white/50";
+const iconBtn = `flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-white/80 transition hover:text-white ${focusRing}`;
 
 function formatTime(sec) {
   if (!isFinite(sec)) return "0:00";
@@ -43,7 +43,7 @@ function formatTime(sec) {
 function MenuShell({ children, className = "w-52" }) {
   return (
     <div
-      className={`absolute bottom-12 right-0 ${className} z-20 rounded-xl border border-white/10 bg-zinc-950/95 py-1.5 text-sm shadow-2xl backdrop-blur-md`}
+      className={`absolute bottom-12 right-0 ${className} z-20 rounded-lg border border-white/10 bg-black/80 py-1 text-[13px] shadow-2xl backdrop-blur-xl`}
     >
       {children}
     </div>
@@ -551,17 +551,17 @@ export default function VideoPlayer({
 
       {seekFlash && (
         <div
-          className={`pointer-events-none absolute top-1/2 flex -translate-y-1/2 animate-pulse flex-col items-center gap-1 text-white ${
+          className={`pointer-events-none absolute top-1/2 flex -translate-y-1/2 animate-pulse items-center gap-2 rounded-full bg-black/55 px-3.5 py-2 text-white backdrop-blur-sm ${
             seekFlash === "left" ? "left-8" : "right-8"
           }`}
         >
-          {seekFlash === "left" ? <RotateCcw className="h-8 w-8" /> : <RotateCw className="h-8 w-8" />}
-          <span className="text-xs font-semibold">10 seconds</span>
+          {seekFlash === "left" ? <RotateCcw className="h-4 w-4" /> : <RotateCw className="h-4 w-4" />}
+          <span className="text-xs font-medium tabular-nums">10s</span>
         </div>
       )}
 
       {volumeFlash !== null && (
-        <div className="pointer-events-none absolute left-1/2 top-6 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-black/80 px-3 py-1.5 text-xs text-white backdrop-blur-sm">
+        <div className="pointer-events-none absolute left-1/2 top-5 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/60 px-3 py-1.5 text-xs tabular-nums text-white backdrop-blur-sm">
           {volumeFlash === 0 ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
           {Math.round(volumeFlash * 100)}%
         </div>
@@ -569,7 +569,7 @@ export default function VideoPlayer({
 
       {loading && !fatalError && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3">
-          <div className="h-10 w-10 animate-spin rounded-full border-[3px] border-white/25 border-t-white" />
+          <div className="h-9 w-9 animate-spin rounded-full border-2 border-white/20 border-t-white" />
           {slowNetwork && (
             <span className="flex items-center gap-1.5 rounded-lg bg-black/70 px-3 py-1.5 text-xs text-zinc-300">
               <WifiOff className="h-3 w-3" /> Slow connection, buffering
@@ -579,7 +579,7 @@ export default function VideoPlayer({
       )}
 
       {fatalError && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/90 px-6 text-center">
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black px-6 text-center">
           <AlertTriangle className="h-7 w-7 text-red-400" />
           <p className="text-sm font-medium text-zinc-200">This video couldn’t be played.</p>
           <button
@@ -595,21 +595,21 @@ export default function VideoPlayer({
       {/* paused indicator: visual only, clicks go to the surface above */}
       {!playing && !loading && !fatalError && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/60 backdrop-blur-sm">
-            <Play className="ml-1 h-7 w-7 fill-white text-white" />
+          <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/30 bg-black/25 backdrop-blur-sm">
+            <Play className="ml-0.5 h-5 w-5 fill-white text-white" />
           </span>
         </div>
       )}
 
       {isLive && (
-        <span className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-1.5 rounded-md bg-red-600 px-2 py-1 text-[10px] font-bold tracking-wide text-white">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+        <span className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-1.5 rounded-md bg-black/60 px-2 py-1 backdrop-blur-sm text-[10px] font-bold tracking-wide text-white">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />
           LIVE
         </span>
       )}
 
       {resumePrompt !== null && !fatalError && (
-        <div className="absolute bottom-20 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-white/10 bg-zinc-950/95 px-4 py-2.5 text-xs shadow-2xl backdrop-blur-md">
+        <div className="absolute bottom-20 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-white/10 bg-black/80 px-4 py-2.5 text-xs shadow-2xl backdrop-blur-md">
           <span className="text-zinc-400">
             Continue from <span className="font-semibold tabular-nums text-white">{formatTime(resumePrompt)}</span>?
           </span>
@@ -648,7 +648,7 @@ export default function VideoPlayer({
               ].map(([k, d]) => (
                 <React.Fragment key={k}>
                   <dt>
-                    <kbd className="rounded-md border border-white/10 bg-zinc-900 px-1.5 py-0.5 font-sans text-[11px] text-zinc-200">
+                    <kbd className="rounded-md border border-white/10 bg-transparent px-1.5 py-0.5 font-sans text-[11px] text-zinc-200">
                       {k}
                     </kbd>
                   </dt>
@@ -668,7 +668,7 @@ export default function VideoPlayer({
 
       {/* controls */}
       <div
-        className={`absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/90 via-black/40 to-transparent px-4 pb-3 pt-12 transition-opacity duration-300 ${
+        className={`absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/75 to-transparent px-4 pb-3 pt-12 transition-opacity duration-300 ${
           controlsVisible ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       >
@@ -687,17 +687,17 @@ export default function VideoPlayer({
           onPointerUp={handleBarPointerUp}
           onPointerCancel={handleBarPointerUp}
         >
-          <div className="relative h-1 w-full rounded-full bg-white/20 transition-all group-hover/bar:h-1.5">
-            <div className="absolute inset-y-0 left-0 rounded-full bg-white/35" style={{ width: `${bufferedPct}%` }} />
-            <div className="absolute inset-y-0 left-0 rounded-full bg-red-600" style={{ width: `${progressPct}%` }} />
+          <div className="relative h-[3px] w-full rounded-full bg-white/20 transition-all group-hover/bar:h-[5px]">
+            <div className="absolute inset-y-0 left-0 rounded-full bg-white/30" style={{ width: `${bufferedPct}%` }} />
+            <div className="absolute inset-y-0 left-0 rounded-full bg-white" style={{ width: `${progressPct}%` }} />
             <div
-              className="absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full bg-red-600 opacity-0 shadow transition-opacity group-hover/bar:opacity-100"
-              style={{ left: `calc(${progressPct}% - 7px)` }}
+              className="absolute top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-white opacity-0 shadow transition-opacity group-hover/bar:opacity-100"
+              style={{ left: `calc(${progressPct}% - 6px)` }}
             />
           </div>
           {hoverTime !== null && !isLive && (
             <div
-              className="pointer-events-none absolute -top-7 -translate-x-1/2 rounded-md border border-white/10 bg-zinc-950/95 px-1.5 py-1 text-[11px] tabular-nums text-white"
+              className="pointer-events-none absolute -top-7 -translate-x-1/2 rounded-md border border-white/10 bg-black/80 px-1.5 py-1 text-[11px] tabular-nums text-white"
               style={{ left: tooltipX }}
             >
               {formatTime(hoverTime)}
@@ -746,7 +746,7 @@ export default function VideoPlayer({
             {hasQualityMenu && (
               <button
                 onClick={() => setActiveMenu(activeMenu === "quality" ? null : "quality")}
-                className={`mr-1 cursor-pointer rounded-md border border-white/15 px-2 py-1 text-xs font-medium tabular-nums text-zinc-200 transition hover:border-white/40 hover:text-white ${focusRing}`}
+                className={`mr-1 cursor-pointer rounded-md px-2 py-1 text-xs font-medium tabular-nums text-white/80 transition hover:text-white ${focusRing}`}
                 title="Video quality"
               >
                 {currentQualityLabel}
