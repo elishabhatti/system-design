@@ -274,10 +274,10 @@ export const incrementView = async ({ videoId, userId }) => {
   if (!acquiredLock) return { status: "in_progress" };
 
   try {
-    await publishVideoViewed({ userId, videoId }); // ab await hai
+    await publishVideoViewed({ userId, videoId }); 
     return { status: "queued" };
   } catch (error) {
-    await redis.del(lockKey).catch(() => {}); // ab ye sach mein chalega
+    await redis.del(lockKey).catch(() => {});
     throw error;
   }
 };
