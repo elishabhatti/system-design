@@ -18,6 +18,8 @@ producer.on(producer.events.DISCONNECT, () => {
   connecting = null;
 });
 
+
+// push video kafka function
 export const publishVideoViewed = async ({ userId, videoId }) => {
   await connectProducer(); // lazy connect, pehle se connected ho to turant return
   await producer.send({
