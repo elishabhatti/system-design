@@ -328,3 +328,55 @@ export const toggleLike = async ({ videoId, userId, io }) => {
   const likeCount = await prisma.like.count({ where: { videoId } });
   return { status: "ok", isLiked, likeCount };
 };
+
+
+
+// const WINDOW_DAYS = 7;
+// const MERGED_KEY = "trending:videos:7d";
+// const MERGED_TTL_SECONDS = 60; // 1 min cache, har request pe union nahi chalega
+
+// const dailyKeys = () => {
+//   const keys = [];
+//   for (let i = 0; i < WINDOW_DAYS; i++) {
+//     const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+//     keys.push(`trending:videos:${d}`);
+//   }
+//   return keys;
+// };
+
+// export const getTrendingVideos = async ({ limit = 10 } = {}) => {
+//   let flat = [];
+
+//   try {
+//     // Merged key abhi zinda hai to dobara union ki zarurat nahi
+//     const exists = await redis.exists(MERGED_KEY);
+//     if (!exists) {
+//       const keys = dailyKeys();
+//       await redis.zunionstore(MERGED_KEY, keys.length, ...keys);
+//       await redis.expire(MERGED_KEY, MERGED_TTL_SECONDS);
+//     }
+//     flat = await redis.zrevrange(MERGED_KEY, 0, limit - 1, "WITHSCORES");
+//   } catch (err) {
+//     console.error("Trending read failed:", err.message);
+//     return { status: "ok", videos: [] }; // Redis down ho to API na mare
+//   }
+
+//   // flat = [id1, score1, id2, score2, ...]
+//   const ranked = [];
+//   for (let i = 0; i < flat.length; i += 2) {
+//     ranked.push({ id: flat[i], score: Number(flat[i + 1]) });
+//   }
+//   if (ranked.length === 0) return { status: "ok", videos: [] };
+
+//   // Video details DB se, phir Redis wali ranking order mein wapas lagao
+//   const videos = await prisma.video.findMany({
+//     where: { id: { in: ranked.map((r) => r.id) } },
+//   });
+//   const byId = new Map(videos.map((v) => [v.id, v]));
+
+//   const result = ranked
+//     .filter((r) => byId.has(r.id)) // delete ho chuki videos skip
+//     .map((r) => ({ ...byId.get(r.id), trendingScore: r.score }));
+
+//   return { status: "ok", videos: result };
+// };
