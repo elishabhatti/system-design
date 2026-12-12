@@ -267,27 +267,17 @@ export const incrementView = async ({ videoId, userId }) => {
 
   let acquiredLock = true;
   try {
-    acquiredLock = await redis.set(
-      lockKey,
-      "locked",
-      "EX",
-      VIEW_LOCK_TTL_SECONDS,
-      "NX",
-    );
+    acquiredLock = await redis.set(lockKey, "locked", "EX", VIEW_LOCK_TTL_SECONDS, "NX");
   } catch (err) {
     console.error("Redis lock failed:", err.message);
   }
-
   if (!acquiredLock) return { status: "in_progress" };
 
   try {
-    publishVideoViewed({ userId, videoId }).catch((err) =>
-    console.error("Kafka view publish failed:", err.message)
-  );
+    await publishVideoViewed({ userId, videoId }); // ab await hai
     return { status: "queued" };
   } catch (error) {
-    // Publish fail hua to lock chhod do, warna user 10s tak retry nahi kar sakta
-    redis.del(lockKey).catch(() => {});
+    await redis.del(lockKey).catch(() => {}); // ab ye sach mein chalega
     throw error;
   }
 };
