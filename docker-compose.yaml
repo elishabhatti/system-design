@@ -61,8 +61,22 @@ services:
       - shard2_data:/var/lib/mysql
       - ./shard-init:/docker-entrypoint-initdb.d:ro
 
+  video-service:
+    build: ./video-service
+    container_name: video-service
+    env_file: ./server/.env            # cloudinary keys etc.
+    environment:                       # yeh .env ko override karte hain
+      REDIS_HOST: host.docker.internal
+      REDIS_PORT: 6379
+      DATABASE_URL: mysql://root:rootpass@host.docker.internal:3307/YOUR_DB_NAME
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # Linux ke liye zaroori
+    volumes:
+      - ./server/public/hls:/app/public/hls   # server yahi folder serve karta hai
+
 volumes:
   primary_data:
   replica_data:
   shard1_data:
   shard2_data:
+  hls_data:
