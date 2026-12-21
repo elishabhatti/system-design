@@ -73,15 +73,15 @@ services:
     container_name: video-service
     depends_on:
       - redis
-    env_file: ./server/.env            # agar .env root mein hai to: ./.env
-    environment:                       # yeh .env ko override karte hain
+    env_file: ./server/.env # agar .env root mein hai to: ./.env
+    environment: # yeh .env ko override karte hain
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      DATABASE_URL: "mysql://devuser:DevPass%402025@localhost:3306/video_stream_lab?connection_limit=15&pool_timeout=20&connect_timeout=10"
+      DATABASE_URL: "mysql://devuser:DevPass%402025@host.docker.internal:3306/video_stream_lab?connection_limit=15&pool_timeout=20&connect_timeout=10"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - ./server/public/hls:/app/public/hls   # server yahi folder serve karta hai
+      - ./server/public/hls:/app/public/hls # server yahi folder serve karta hai
 
 volumes:
   primary_data:
