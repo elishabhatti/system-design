@@ -71,7 +71,8 @@ const cacheSet = async (key, ttl, value) => {
 const invalidateVideoListCache = async () => {
   try {
     await redis.del(CACHE_KEYS.ALL_VIDEOS);
-    await redis.setex(PRIMARY_WINDOW_KEY, PRIMARY_WINDOW_SECONDS, "1");
+    await redis.setex("videos:list:primary-window", 10, "1");
+    // await redis.setex(PRIMARY_WINDOW_KEY, PRIMARY_WINDOW_SECONDS, "1");
   } catch (err) {
     console.error("Redis invalidate failed:", err.message);
   }
