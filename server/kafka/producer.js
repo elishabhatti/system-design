@@ -1,4 +1,4 @@
-// server/kafka/producer
+// server/kafka/producer.js
 
 import { kafka, TOPICS } from "../src/config/kafka.js";
 
@@ -20,8 +20,19 @@ producer.on(producer.events.DISCONNECT, () => {
   connecting = null;
 });
 
+// ---------- video.viewed ----------
+export const publishVideoViewed = async ({ userId, videoId }) => {
+  await connectProducer(); // lazy connect, pehle se connected ho to turant return
+  await producer.send({
+    topic: TOPICS.VIDEO_VIEWED,
+    acks: -1,
+    messages: [
+      { key: videoId, value: JSON.stringify({ userId, videoId, at: Date.now() }) },
+    ],
+  });
+};
 
-// push video kafka function
+// ---------- video.liked ----------
 export const publishVideoLiked = async ({ likerId, ownerId, videoId, videoTitle }) => {
   await connectProducer();
   await producer.send({

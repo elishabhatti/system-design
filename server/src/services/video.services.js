@@ -4,7 +4,6 @@ import redis from "../config/redis.js";
 import { videoQueue } from "../queues/videoQueues.js";
 import { buildViewLockKey, CACHE_KEYS } from "../constants/cache.keys.js";
 import { parseTags } from "../utils/parseTags.js";
-import { publishVideoViewed } from "../../kafka/producer.js";
 import { Emitter } from "@socket.io/redis-emitter";
 import { publishVideoLiked, publishVideoViewed } from "../../kafka/producer.js";
 
