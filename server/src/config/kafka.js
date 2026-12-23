@@ -6,4 +6,7 @@ export const kafka = new Kafka({
   logLevel: logLevel.WARN,
 });
 
-export const TOPICS = { VIDEO_VIEWED: "video.viewed" };
+export const TOPICS = { 
+  VIDEO_VIEWED: "video.viewed", 
+  VIDEO_LIKED: "video.liked" 
+};

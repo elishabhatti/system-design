@@ -1,3 +1,5 @@
+// server/kafka/producer
+
 import { kafka, TOPICS } from "../src/config/kafka.js";
 
 const producer = kafka.producer();
