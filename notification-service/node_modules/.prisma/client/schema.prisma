@@ -1,0 +1,183 @@
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ---------- Enums ----------
+// @map purani DB values (lowercase) se match karta hai, data safe rehta hai
+enum Visibility {
+  PRIVATE  @map("private")
+  PUBLIC   @map("public")
+  UNLISTED @map("unlisted")
+}
+
+enum VideoStatus {
+  UPLOADING
+  PROCESSING
+  READY
+  FAILED
+  DELETING
+}
+
+// ---------- Models ----------
+model User {
+  id          String   @id @default(uuid())
+  channelName String   @unique
+  email       String   @unique
+  password    String // sirf hashed (bcrypt/argon2) store karo
+  avatarUrl   String?
+  bannerUrl   String?  @db.VarChar(2000)
+  bio         String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  videos   Video[]
+  views    View[]
+  likes    Like[]
+  comments Comment[]
+
+  subscribers       Subscription[] @relation("UserSubscriptions")
+  subscriptions     Subscription[] @relation("UserFollowing")
+  notifications     Notification[] @relation("UserNotifications")
+  sentNotifications Notification[] @relation("NotificationSender")
+}
+
+model Video {
+  id            String      @id @default(uuid())
+  title         String
+  description   String?     @db.Text
+  filename      String
+  filepath      String
+  filesize      BigInt
+  mimetype      String
+  thumbnailUrl  String?
+  category      String?     @default("General")
+  tags          String? // DEPRECATED: videoTags use karo. Contract step mein hatana (pehle usage check)
+  isMadeForKids Boolean     @default(false)
+  ageRestricted Boolean     @default(false)
+  visibility    Visibility  @default(PRIVATE)
+  status        VideoStatus @default(PROCESSING)
+  isProcessed   Boolean     @default(false) // DEPRECATED: status use karo, baad mein hata dena
+  hlsPath       String?
+  scheduledFor  DateTime?
+  views         Int         @default(0)
+  uploadedAt    DateTime    @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  viewRecords View[]
+  likes       Like[]
+  comments    Comment[]
+  qualities   VideoQuality[]
+  videoTags   VideoTag[] // NEW (expand step)
+
+  @@index([userId, uploadedAt]) // channel page
+  @@index([visibility, status, uploadedAt]) // public home feed
+  @@index([category, uploadedAt]) // category feed
+}
+
+// NEW (expand step): har tag ek hi baar, lowercase normalized
+model Tag {
+  id   String @id @default(uuid())
+  name String @unique
+
+  videos VideoTag[]
+}
+
+// NEW (expand step): Video <-> Tag many-to-many join table
+model VideoTag {
+  videoId String
+  tagId   String
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  tag   Tag   @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([videoId, tagId]) // duplicate link nahi ban sakta
+  @@index([tagId]) // "is tag ki saari videos" query
+}
+
+model VideoQuality {
+  id         String @id @default(uuid())
+  videoId    String
+  resolution String
+  filepath   String
+  filesize   BigInt
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([videoId, resolution]) // videoId lookups bhi isi se cover
+}
+
+model View {
+  id      String @id @default(uuid())
+  userId  String
+  videoId String
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, videoId])
+  @@index([videoId])
+}
+
+model Like {
+  id        String   @id @default(uuid())
+  userId    String
+  videoId   String
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, videoId])
+  @@index([videoId])
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  content   String   @db.Text
+  userId    String
+  videoId   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@index([videoId, createdAt]) // video ke comments, latest first
+  @@index([userId])
+}
+
+model Subscription {
+  id           String   @id @default(uuid())
+  subscriberId String
+  channelId    String
+  createdAt    DateTime @default(now())
+
+  subscriber User @relation("UserFollowing", fields: [subscriberId], references: [id], onDelete: Cascade)
+  channel    User @relation("UserSubscriptions", fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriberId, channelId])
+  @@index([channelId])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  senderId  String
+  type      String // phase 2: enum banao
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user   User @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+  sender User @relation("NotificationSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read, createdAt]) // unread notifications, latest first
+  @@index([senderId]) // FK column, cascade delete ke liye
+}
