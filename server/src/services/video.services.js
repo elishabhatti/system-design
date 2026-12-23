@@ -6,6 +6,7 @@ import { buildViewLockKey, CACHE_KEYS } from "../constants/cache.keys.js";
 import { parseTags } from "../utils/parseTags.js";
 import { publishVideoViewed } from "../../kafka/producer.js";
 import { Emitter } from "@socket.io/redis-emitter";
+import { publishVideoLiked, publishVideoViewed } from "../../kafka/producer.js";
 
 // Feed cache: max staleness ab 60s (pehle 300s tha)
 const VIDEO_LIST_CACHE_TTL_SECONDS = 60;
@@ -203,7 +204,9 @@ export const listVideos = async ({ cursor, limit } = {}) => {
       where: {
         visibility: Visibility.PUBLIC,
         AND: [
-          { OR: [{ scheduledFor: null }, { scheduledFor: { lte: new Date() } }] },
+          {
+            OR: [{ scheduledFor: null }, { scheduledFor: { lte: new Date() } }],
+          },
           {
             OR: [
               { status: "READY" },
@@ -231,7 +234,8 @@ export const listVideos = async ({ cursor, limit } = {}) => {
   const nextCursor = hasMore ? videos[videos.length - 1].id : null;
   const page = { videos, nextCursor };
 
-  if (cacheable) await cacheSet(CACHE_KEYS.ALL_VIDEOS, VIDEO_LIST_CACHE_TTL_SECONDS, page);
+  if (cacheable)
+    await cacheSet(CACHE_KEYS.ALL_VIDEOS, VIDEO_LIST_CACHE_TTL_SECONDS, page);
 
   return { ...page, source: inPrimaryWindow ? "primary-window" : "replica-db" };
 };
@@ -269,14 +273,20 @@ export const incrementView = async ({ videoId, userId }) => {
 
   let acquiredLock = true;
   try {
-    acquiredLock = await redis.set(lockKey, "locked", "EX", VIEW_LOCK_TTL_SECONDS, "NX");
+    acquiredLock = await redis.set(
+      lockKey,
+      "locked",
+      "EX",
+      VIEW_LOCK_TTL_SECONDS,
+      "NX",
+    );
   } catch (err) {
     console.error("Redis lock failed:", err.message);
   }
   if (!acquiredLock) return { status: "in_progress" };
 
   try {
-    await publishVideoViewed({ userId, videoId }); 
+    await publishVideoViewed({ userId, videoId });
     return { status: "queued" };
   } catch (error) {
     await redis.del(lockKey).catch(() => {});
@@ -305,17 +315,12 @@ export const toggleLike = async ({ videoId, userId, io }) => {
       isLiked = true;
 
       if (video.userId !== userId) {
-        const notification = await prisma.notification.create({
-          data: {
-            userId: video.userId,
-            senderId: userId,
-            type: "LIKE",
-            message: `liked your video: "${video.title}"`,
-          },
-          include: { sender: { select: videoOwnerSelect } },
-        });
-
-        if (io) io.to(video.userId).emit("newNotification", notification);
+        publishVideoLiked({
+          likerId: userId,
+          ownerId: video.userId,
+          videoId,
+          videoTitle: video.title,
+        }).catch((e) => console.error("Like event failed:", e.message));
       }
     } catch (error) {
       if (error.code === "P2002") {
@@ -329,8 +334,6 @@ export const toggleLike = async ({ videoId, userId, io }) => {
   const likeCount = await prisma.like.count({ where: { videoId } });
   return { status: "ok", isLiked, likeCount };
 };
-
-
 
 // const WINDOW_DAYS = 7;
 // const MERGED_KEY = "trending:videos:7d";
