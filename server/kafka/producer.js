@@ -22,13 +22,16 @@ producer.on(producer.events.DISCONNECT, () => {
 
 
 // push video kafka function
-export const publishVideoViewed = async ({ userId, videoId }) => {
-  await connectProducer(); // lazy connect, pehle se connected ho to turant return
+export const publishVideoLiked = async ({ likerId, ownerId, videoId, videoTitle }) => {
+  await connectProducer();
   await producer.send({
-    topic: TOPICS.VIDEO_VIEWED,
+    topic: TOPICS.VIDEO_LIKED,
     acks: -1,
     messages: [
-      { key: videoId, value: JSON.stringify({ userId, videoId, at: Date.now() }) },
+      {
+        key: videoId,
+        value: JSON.stringify({ likerId, ownerId, videoId, videoTitle, at: Date.now() }),
+      },
     ],
   });
 };
