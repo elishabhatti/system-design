@@ -1,8 +1,11 @@
-import worker from "./workers/videoWorker.js";
+import { startConsumer, stopConsumer } from "./consumer.js";
 
-console.log("[video-service] started, waiting for jobs...");
+startConsumer().catch((e) => {
+  console.error("Failed to start:", e);
+  process.exit(1);
+});
 
-process.on("SIGTERM", async () => {
-  await worker.close(); // current job khatam hone do
+process.on("SIGINT", async () => {
+  await stopConsumer();
   process.exit(0);
 });
