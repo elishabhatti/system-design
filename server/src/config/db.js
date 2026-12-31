@@ -32,6 +32,17 @@ export async function readWithFallback(fn) {
   }
 }
 
+export async function readPrimaryWithFallback(fn) {
+  try {
+    return await fn(prisma);
+  } catch (err) {
+    const code = err.code ?? err.errorCode;
+    if (!CONN_ERRORS.has(code)) throw err;
+    console.warn(`⚠️ Primary down (${code}), reading from replica`);
+    return fn(prismaRead);
+  }
+}
+
 // Dev mein sirf slow queries dikhao (200ms se upar)
 if (!isProd) {
   prisma.$on('query', (e) => {
