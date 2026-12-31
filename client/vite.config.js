@@ -1,8 +1,18 @@
-import { defineConfig } from "vite";
+import { defineConfig, createLogger } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
+const logger = createLogger();
+const originalError = logger.error;
+
+logger.error = (msg, options) => {
+  const code = options?.error?.code;
+  if (msg.includes("ws proxy") && ["EPIPE", "ECONNRESET"].includes(code)) return;
+  originalError(msg, options);
+};
+
 export default defineConfig({
+  customLogger: logger,
   plugins: [react(), tailwindcss()],
   server: {
     allowedHosts: [".trycloudflare.com"],
@@ -19,12 +29,6 @@ export default defineConfig({
         target: "http://localhost:3001",
         ws: true,
         changeOrigin: true,
-        configure: (proxy) => {
-          proxy.on("error", (err) => {
-            if (err.code === "ECONNRESET" || err.code === "EPIPE") return;
-            console.error("[proxy error]", err);
-          });
-        },
       },
     },
   },
