@@ -1,5 +1,9 @@
 import { Visibility } from "@prisma/client";
-import prisma, { prismaRead, readWithFallback } from "../config/db.js";
+import prisma, {
+  prismaRead,
+  readWithFallback,
+  readPrimaryWithFallback,
+} from "../config/db.js";
 import redis from "../config/redis.js";
 import { videoQueue } from "../queues/videoQueues.js";
 import { buildViewLockKey, CACHE_KEYS } from "../constants/cache.keys.js";
@@ -158,17 +162,22 @@ export const createVideo = async ({ fileMeta, payload, userId }) => {
 // ---------- Get one (used by the upload page to poll processing status) ----------
 // Level: READ-YOUR-WRITES. Primary se padhta hai, kyunke worker status primary pe likhta hai.
 export const getVideoStatus = async ({ videoId, userId }) => {
-  const video = await prisma.video.findUnique({
-    where: { id: videoId },
-    select: {
-      id: true,
-      title: true,
-      status: true,
-      isProcessed: true,
-      hlsPath: true,
-      userId: true,
-    },
-  });
+  const video = await readPrimaryWithFallback(
+    (
+      db, // pehle: await prisma.video.findUnique({
+    ) =>
+      db.video.findUnique({
+        where: { id: videoId },
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          isProcessed: true,
+          hlsPath: true,
+          userId: true,
+        },
+      }),
+  );
   if (!video) return { status: "not_found" };
   if (video.userId !== userId) return { status: "forbidden" };
   return { status: "ok", video };
